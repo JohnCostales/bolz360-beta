@@ -1,0 +1,48 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment: keep only the template
+.env
+.env.*
+!.env.example
+
+# Claude Code: personal settings and notes (the shared CLAUDE.md stays tracked)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Supabase CLI local state (once `supabase init` is run)
+supabase/.temp
+supabase/.branches
+
+# Hosting CLIs
+.vercel
+.netlify
+
+# Tooling output
+coverage
+*.tsbuildinfo
+
+# Internal source documents (product spec, brand canvas): shared privately, not in the public repo
+documentations/
