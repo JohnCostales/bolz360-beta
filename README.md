@@ -34,7 +34,7 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 
    Never put the `service_role` key here. Everything prefixed `VITE_` is shipped to the browser.
 3. In **Authentication → URL Configuration → Redirect URLs**, add `http://localhost:5173`, so sign-in links bring you back to your local app.
-4. To use the prototype guest sign-in, turn on **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+4. To use the prototype guest sign-in, turn on **Authentication → Sign In / Providers → Allow anonymous sign-ins**, in a dev project only. Never on the main project: it would let anyone into the live beta.
 5. Restart `npm run dev`. Vite reads `.env.local` only at start-up.
 
 `.env.local` is git-ignored. Do not commit keys.
@@ -51,8 +51,10 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 
 | | Local (`npm run dev`) | Preview (Vercel, every branch) | Live beta (Vercel, `main`) |
 |---|---|---|---|
-| Supabase project | dev | dev | main (EU, Frankfurt) |
+| Supabase project | dev | dev | main (EU West, Ireland) |
 | Who can sign in | anyone, guest sign-in on | team, guest sign-in on | the founders only |
+
+Until a separate dev project exists, local and previews use the main project, with guest sign-in off. Create the dev project before the first migration (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 - **Try a change:** push a branch. Vercel posts a preview link on the commit or pull request.
 - **Ship:** merge to `main`. The live beta updates within about a minute. A failed build does not replace it.
