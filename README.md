@@ -54,13 +54,13 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 | Supabase project | dev | dev | main (EU West, Ireland) |
 | Who can sign in | anyone, guest sign-in on | team, guest sign-in on | the founders only |
 
-Until a separate dev project exists, local and previews use the main project, with guest sign-in off. Create the dev project before the first migration (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+Until a separate dev project exists, local and previews use the main project, with guest sign-in off. Create the dev project before the first migration (see the Sprint 1 task OPS-4 in Notion).
 
 - **Try a change:** push a branch. Vercel posts a preview link on the commit or pull request.
 - **Ship:** merge to `main`. The live beta updates within about a minute. A failed build does not replace it.
 - Never point `.env.local` or `supabase link` at the main project.
 
-Setting up and running the live beta (Vercel, the main Supabase project, rollbacks): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Setting up and running the live beta (Vercel, the main Supabase project, rollbacks) is documented on the Sprint 1 task OPS-4, "Hosting with per-PR preview deploys", in Notion.
 
 ## Database changes
 
@@ -97,10 +97,9 @@ src/
   lib/              Supabase client (supabase.ts) and auth calls (auth.ts)
 public/             Static files served as-is (favicon)
 supabase/           Supabase config and database migrations
-docs/               Deployment notes for the live beta
 vercel.json         Vercel build settings and headers
 DESIGN_GUIDELINES.md  Components, screen layouts, contrast and copy rules
-CLAUDE.md         Product rules, vocabulary and build order (also read by Claude Code)
+CLAUDE.md         Technical and development notes (also read by Claude Code)
 ```
 
 There is no router yet. `App.tsx` decides what to show.
@@ -201,7 +200,7 @@ Run `npm run dev -- --host` and open the "Network" address from a phone on the s
 
 ## Writing UI copy
 
-Use the product's words: **Corner** (never "room"), **fans** (never "users"), **Build your corner**, **Find a corner**, **Pull up**. Voice is loud, plain and street, not pundit. The full list is in `CLAUDE.md` and `DESIGN_GUIDELINES.md` section 11.
+Use the product's words: **Corner** (never "room"), **fans** (never "users"), **Build your corner**, **Find a corner**, **Pull up**. Voice is loud, plain and street, not pundit. The full list is on the "Bolz 360: Product overview" page in Notion and in `DESIGN_GUIDELINES.md` section 11.
 
 ## Troubleshooting
 

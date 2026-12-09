@@ -270,7 +270,7 @@ There are no live scores in v1, so "Live" is driven by the scheduled kick-off ti
 
 ## 8. Screens
 
-What matters most on each of the 11 v1 screens. Contents and actions are in the spec (p.6 to 7) and `CLAUDE.md`.
+What matters most on each of the 11 v1 screens. Contents and actions are in the spec (p.6 to 7) and on the "Bolz 360: Product overview" page in Notion.
 
 | Screen | Design priority |
 |---|---|
