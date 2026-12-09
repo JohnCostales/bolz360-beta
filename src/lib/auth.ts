@@ -37,6 +37,14 @@ export async function sendMagicLink(email: string, mode: 'signup' | 'login'): Pr
     return { ok: true }
   }
 
+  // Signing up while new sign-ups are switched off in Supabase (the closed beta).
+  if (mode === 'signup' && (error.code === 'signup_disabled' || error.code === 'otp_disabled' || /signups not allowed/i.test(error.message))) {
+    return {
+      ok: false,
+      message: 'Bolz 360 is invite-only for now. Already in? Go back and log in instead.',
+    }
+  }
+
   if (error.status === 429) {
     return { ok: false, message: 'Too many emails sent just now. Wait a minute, then try again.' }
   }

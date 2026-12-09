@@ -22,6 +22,8 @@ There are no tests yet.
 - **Supabase keys** go in `.env.local` (git-ignored; template in `.env.example`). Without them the app still runs and shows a "not connected" notice. Only the publishable (anon) key belongs there, never `service_role`.
 - **Sign-up consent:** the 18+ and house-rules timestamps are stored in the auth user's metadata for now. Move them to a server-controlled `profiles` table when it exists.
 - **Prototype guest sign-in:** "Skip email" on the Welcome wall signs in as a Supabase anonymous user (still asks 18+ and house rules). Shown in `npm run dev`, or in builds with `VITE_ALLOW_GUEST=true`. Needs "Allow anonymous sign-ins" on in Supabase. Remove before anyone outside the team joins (Spec: real profiles, no anonymous accounts).
+- **Environments:** local and Vercel previews use the dev Supabase project; `main` deploys to Vercel production (the closed founders' beta) on its own Supabase project in Frankfurt, with anonymous sign-ins and new sign-ups off. Never set `VITE_ALLOW_GUEST` for Production. Setup and running steps: `docs/DEPLOYMENT.md`. `vercel.json` sets the build and a `noindex` header.
+- **Database changes are migrations** in `supabase/migrations/` (`npm run db:new -- <name>`), pushed to dev with `npm run db:push`; Supabase's GitHub integration applies them to main on merge to `main`. Never change main's schema in the dashboard.
 - **No router yet.** `src/App.tsx` switches on the session: signed out shows Welcome, signed in shows a placeholder.
 
 ## Table of contents

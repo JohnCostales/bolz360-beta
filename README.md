@@ -24,7 +24,7 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 
 ## Connecting Supabase
 
-1. Create a project at [supabase.com](https://supabase.com) (the free tier is enough), or ask the team for access to the shared one.
+1. Ask the team for access to the **dev** Supabase project, or create your own at [supabase.com](https://supabase.com) (the free tier is enough).
 2. In **Project Settings → API**, copy the project URL and the **publishable (anon)** key into `.env.local`:
 
    ```
@@ -45,7 +45,29 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 |---|---|---|
 | `VITE_SUPABASE_URL` | Yes, for sign-in | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Yes, for sign-in | The publishable (anon) key |
-| `VITE_ALLOW_GUEST` | No | `true` shows the guest sign-in in production builds. It is always shown in `npm run dev` |
+| `VITE_ALLOW_GUEST` | No | `true` shows the guest sign-in in production builds. It is always shown in `npm run dev`. Never set it for the live beta |
+
+## Environments
+
+| | Local (`npm run dev`) | Preview (Vercel, every branch) | Live beta (Vercel, `main`) |
+|---|---|---|---|
+| Supabase project | dev | dev | main (EU, Frankfurt) |
+| Who can sign in | anyone, guest sign-in on | team, guest sign-in on | the founders only |
+
+- **Try a change:** push a branch. Vercel posts a preview link on the commit or pull request.
+- **Ship:** merge to `main`. The live beta updates within about a minute. A failed build does not replace it.
+- Never point `.env.local` or `supabase link` at the main project.
+
+Setting up and running the live beta (Vercel, the main Supabase project, rollbacks): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Database changes
+
+Every change to the database is a migration file in `supabase/migrations/`, committed like code. Never create or change tables in the main project's dashboard.
+
+1. Once per machine: `npx supabase login`, then `npx supabase link --project-ref <dev project ref>` (the ref is in the dev project's dashboard URL).
+2. `npm run db:new -- add_profiles` creates `supabase/migrations/<timestamp>_add_profiles.sql`. Write the SQL, with row-level security on for every new table.
+3. `npm run db:push` applies it to **dev**. Try it locally and on a preview link.
+4. Merge to `main`. Supabase's GitHub integration applies it to **main**. If it fails, fix it with a new migration rather than editing the old one.
 
 ## Commands
 
@@ -56,6 +78,8 @@ The app also runs **without** Supabase keys. It then shows a "Not connected to S
 | `npm run build` | Type-check (`tsc -b`), then production build into `dist/` |
 | `npm run preview` | Serve the production build at http://localhost:4173 |
 | `npm run lint` | Lint with oxlint |
+| `npm run db:new -- <name>` | New database migration file |
+| `npm run db:push` | Apply new migrations to the linked (dev) Supabase project |
 
 There are no tests yet. Run `npm run build` and `npm run lint` before you push. The build fails on type errors.
 
@@ -70,6 +94,9 @@ src/
   components/       Shared pieces (Button, Header, Logo)
   lib/              Supabase client (supabase.ts) and auth calls (auth.ts)
 public/             Static files served as-is (favicon)
+supabase/           Supabase config and database migrations
+docs/               Deployment notes for the live beta
+vercel.json         Vercel build settings and headers
 DESIGN_GUIDELINES.md  Components, screen layouts, contrast and copy rules
 CLAUDE.md         Product rules, vocabulary and build order (also read by Claude Code)
 ```
@@ -84,7 +111,7 @@ There is no router yet. `App.tsx` decides what to show.
 
 Email magic links work, but Supabase's built-in mailer only sends a few emails an hour. To skip email, use the guest sign-in:
 
-1. Turn on anonymous sign-ins in Supabase (step 4 above).
+1. Turn on anonymous sign-ins in Supabase (Connecting Supabase, step 4).
 2. On the Welcome screen, tap **"Prototype: skip email, go straight in"**.
 3. Confirm 18+ and accept the house rules. You are signed in as a guest with a real Supabase user ID.
 
