@@ -1,22 +1,19 @@
-import type { Session } from '@supabase/supabase-js'
-import { useEffect, useState } from 'react'
-import { Loading } from './components/Logo.tsx'
+import { useEffect } from 'react'
+import { RouterProvider } from 'react-router'
 import { supabase } from './lib/supabase.ts'
-import { SignedIn } from './screens/SignedIn.tsx'
-import { Welcome } from './screens/Welcome.tsx'
+import { router } from './router.tsx'
 
 export default function App() {
-  // undefined = still checking, null = signed out
-  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
-
   useEffect(() => {
     if (!supabase) return
-    // Fires once straight away with the stored session (or the one from a magic link), then on every change.
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    // Signing in or out re-runs the route guards, which send the fan to the right screen.
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT') return
+      // Deferred: Supabase holds its auth lock while this callback runs, and the guards call getSession().
+      setTimeout(() => void router.revalidate(), 0)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (session === undefined) return <Loading />
-  if (session === null) return <Welcome />
-  return <SignedIn session={session} />
+  return <RouterProvider router={router} />
 }
