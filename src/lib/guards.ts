@@ -23,7 +23,17 @@ export const SHELL = 'shell'
 /** The last profile that loaded, so a failed background refresh does not throw the fan out of a screen. */
 let lastProfile: { fanId: string; profile: Profile | null } | null = null
 
-async function currentFan(): Promise<FanData | null> {
+/** Lookup in flight. Parent and child loaders run together, so they share one instead of each asking again. */
+let pending: Promise<FanData | null> | null = null
+
+function currentFan(): Promise<FanData | null> {
+  pending ??= lookUpFan().finally(() => {
+    pending = null
+  })
+  return pending
+}
+
+async function lookUpFan(): Promise<FanData | null> {
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   if (!data.session) {

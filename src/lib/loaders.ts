@@ -38,9 +38,12 @@ export function matchesLoader(fan: FanData): Promise<MatchesData> {
   })
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function matchLoader(matchId: string): Promise<MatchData> {
   return keepLast(`match:${matchId}`, async () => {
-    const match = await fetchMatch(matchId)
+    // A mistyped id is a wrong link, not a fault on our side: skip the query, which would fail on it.
+    const match = UUID.test(matchId) ? await fetchMatch(matchId) : null
     if (!match) throw new Response('Match not found', { status: 404 })
     const corners = await fetchCorners([matchId])
     return { match, corners, loadedAt: Date.now() }

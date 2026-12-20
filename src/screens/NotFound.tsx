@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isRouteErrorResponse, useRouteError } from 'react-router'
 import { ButtonLink } from '../components/Button.tsx'
 import { Logo } from '../components/Logo.tsx'
 
@@ -11,8 +12,10 @@ export function NotFound() {
   )
 }
 
-/** A screen failed to load or crashed. Plain words, no error codes. */
+/** A screen failed to load or crashed. Plain words, no error codes. A loader's 404 shows the not-found screen. */
 export function RouteError() {
+  const error = useRouteError()
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />
   return <Wall headline="That did not work.">Something went wrong on our side. Go back to the start and try again.</Wall>
 }
 

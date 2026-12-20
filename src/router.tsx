@@ -28,7 +28,7 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/matches',
-            // The shell loader has already checked the session; reuse its result.
+            // Runs alongside the shell's own loader; the two share one session and profile lookup (guards.ts).
             loader: async () => matchesLoader((await shellLoader()) as FanData),
             Component: Matches,
           },
