@@ -83,7 +83,7 @@ export function Seats({ fans, myId }: { fans: SeatedFan[]; myId: string }) {
       {Array.from({ length: free }, (_, i) => (
         <span
           key={`free-${i}`}
-          className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-tarmac text-body font-bold"
+          className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-tarmac text-body font-bold text-tarmac"
         >
           +
         </span>
