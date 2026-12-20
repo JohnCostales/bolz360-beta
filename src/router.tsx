@@ -1,8 +1,11 @@
 import { createBrowserRouter } from 'react-router'
+import type { LoaderFunctionArgs } from 'react-router'
 import { AppShell } from './components/AppShell.tsx'
 import { Loading } from './components/Logo.tsx'
 import { SHELL, onboardingLoader, shellLoader, welcomeLoader } from './lib/guards.ts'
+import type { FanData } from './lib/guards.ts'
 import { ComingSoon } from './screens/ComingSoon.tsx'
+import { matchLoader, matchesLoader } from './lib/loaders.ts'
 import { MatchPage } from './screens/MatchPage.tsx'
 import { Matches } from './screens/Matches.tsx'
 import { NotFound, RouteError } from './screens/NotFound.tsx'
@@ -23,8 +26,17 @@ export const router = createBrowserRouter([
         loader: shellLoader,
         Component: AppShell,
         children: [
-          { path: '/matches', Component: Matches },
-          { path: '/matches/:matchId', Component: MatchPage },
+          {
+            path: '/matches',
+            // The shell loader has already checked the session; reuse its result.
+            loader: async () => matchesLoader((await shellLoader()) as FanData),
+            Component: Matches,
+          },
+          {
+            path: '/matches/:matchId',
+            loader: ({ params }: LoaderFunctionArgs) => matchLoader(params.matchId!),
+            Component: MatchPage,
+          },
           { path: '/profile', Component: Profile },
           // Stage 2 screens. Placeholders until they are built.
           {

@@ -1,25 +1,21 @@
+import { fetchProfile } from './db.ts'
+import type { Profile } from './db.ts'
+
 /*
-  The fan's main club.
-
-  TEMPORARY: there is no profiles table yet, so the choice is kept in this
-  browser's localStorage. Sprint 1 tasks ENG-4 (profile row on sign-up) and
-  ENG-5 (Pick your club) replace both functions with reads and writes of
-  profiles.main_club_id. Nothing else in the app should touch localStorage for this.
+  The signed-in fan's profile row (ENG-4). The database creates it on sign-up,
+  with the 18+ and house-rules timestamps copied out of the sign-up metadata.
+  The main club lives in profiles.main_club_id (ENG-5).
 */
-const key = (fanId: string) => `bolz360:main-club:${fanId}`
-
-export function getMainClubId(fanId: string): string | null {
-  try {
-    return localStorage.getItem(key(fanId))
-  } catch {
-    return null
-  }
+export async function loadProfile(fanId: string): Promise<Profile | null> {
+  return fetchProfile(fanId)
 }
 
-export function setMainClubId(fanId: string, clubId: string) {
-  try {
-    localStorage.setItem(key(fanId), clubId)
-  } catch {
-    // Storage can be blocked (private mode). The fan is then asked again next visit.
-  }
+/** Initials for a seat or avatar when the fan has no photo. */
+export function initials(name: string | null | undefined, fallback = 'F') {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return fallback
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
 }
