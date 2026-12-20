@@ -3,6 +3,11 @@
 -- Clients never write Corners or seats directly: they call build_corner, pull_up,
 -- join_by_invite and leave_corner, which enforce the rules (max 4 fans, match window).
 
+-- Internal helpers live in "private", which the Data API does not expose.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
 -- ---------------------------------------------------------------- types
 
 create type public.competition as enum ('PL', 'UCL');
@@ -35,6 +40,8 @@ create table public.club_follows (
   club_id text not null references public.clubs (id) on delete cascade,
   primary key (profile_id, club_id)
 );
+create index club_follows_club_idx on public.club_follows (club_id);
+create index profiles_main_club_idx on public.profiles (main_club_id);
 
 create table public.matches (
   id uuid primary key default gen_random_uuid(),
@@ -69,6 +76,7 @@ create table public.corners (
   constraint private_corner_has_token check ((visibility = 'private') = (invite_token is not null))
 );
 create index corners_match_idx on public.corners (match_id) where closed_at is null;
+create index corners_created_by_idx on public.corners (created_by);
 
 create table public.corner_seats (
   id bigint generated always as identity primary key,
@@ -77,6 +85,8 @@ create table public.corner_seats (
   joined_at timestamptz not null default now(),
   left_at timestamptz
 );
+create index corner_seats_corner_idx on public.corner_seats (corner_id);
+create index corner_seats_profile_idx on public.corner_seats (profile_id);
 -- A fan holds at most one active seat in a Corner ...
 create unique index corner_seats_one_active_per_corner
   on public.corner_seats (corner_id, profile_id) where left_at is null;
@@ -88,7 +98,7 @@ create unique index corner_seats_one_active_per_fan
 
 -- Copies the 18+ and house-rules timestamps the Welcome screen sends as sign-up
 -- metadata into server-controlled columns. Fans cannot update those columns later.
-create function public.handle_new_fan()
+create function private.handle_new_fan()
 returns trigger
 language plpgsql
 security definer
@@ -108,7 +118,7 @@ $$;
 
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute function public.handle_new_fan();
+  for each row execute function private.handle_new_fan();
 
 -- Fans who signed up before this migration.
 insert into public.profiles (id, adult_confirmed_at, house_rules_accepted_at)
@@ -123,7 +133,7 @@ on conflict (id) do nothing;
 
 -- True when the calling fan has an active seat in the Corner. Security definer so
 -- the Corner policy can use it without recursing into corner_seats' own policy.
-create function public.is_seated(p_corner_id uuid)
+create function private.is_seated(p_corner_id uuid)
 returns boolean
 language sql
 stable
@@ -132,13 +142,13 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.corner_seats s
-    where s.corner_id = p_corner_id and s.profile_id = auth.uid() and s.left_at is null
+    where s.corner_id = p_corner_id and s.profile_id = (select auth.uid()) and s.left_at is null
   );
 $$;
 
 -- When a match Corner may open: kick-off minus 60 minutes until the final whistle
 -- plus 60 minutes. Without a recorded final whistle, kick-off plus 2 hours stands in.
-create function public.match_window_open(p_match public.matches)
+create function private.match_window_open(p_match public.matches)
 returns boolean
 language sql
 stable
@@ -154,7 +164,7 @@ $$;
 
 -- Takes a seat for the calling fan. Locks the Corner row so two fans can't both
 -- take the 4th seat. Leaves any other Corner the fan is sitting in (hop).
-create function public.take_seat(p_corner_id uuid)
+create function private.take_seat(p_corner_id uuid)
 returns uuid
 language plpgsql
 security definer
@@ -220,7 +230,7 @@ begin
   if not found then
     raise exception 'match_not_found' using errcode = 'P0002';
   end if;
-  if not public.match_window_open(v_match) then
+  if not private.match_window_open(v_match) then
     raise exception 'match_window_closed' using errcode = 'P0001';
   end if;
 
@@ -234,7 +244,7 @@ begin
   )
   returning id into v_corner_id;
 
-  perform public.take_seat(v_corner_id);
+  perform private.take_seat(v_corner_id);
   return v_corner_id;
 end;
 $$;
@@ -251,11 +261,11 @@ begin
     select 1 from public.corners c
     where c.id = p_corner_id
       and c.closed_at is null
-      and (c.visibility = 'public' or public.is_seated(c.id))
+      and (c.visibility = 'public' or private.is_seated(c.id))
   ) then
     raise exception 'corner_not_found' using errcode = 'P0002';
   end if;
-  return public.take_seat(p_corner_id);
+  return private.take_seat(p_corner_id);
 end;
 $$;
 
@@ -274,7 +284,7 @@ begin
   if v_corner_id is null then
     raise exception 'corner_not_found' using errcode = 'P0002';
   end if;
-  return public.take_seat(v_corner_id);
+  return private.take_seat(v_corner_id);
 end;
 $$;
 
@@ -285,7 +295,7 @@ security definer
 set search_path = ''
 as $$
   update public.corner_seats set left_at = now()
-  where corner_id = p_corner_id and profile_id = auth.uid() and left_at is null;
+  where corner_id = p_corner_id and profile_id = (select auth.uid()) and left_at is null;
 $$;
 
 -- ---------------------------------------------------------------- Match page summary
@@ -340,16 +350,16 @@ grant select (id, display_name, photo_url, main_club_id, created_at) on public.p
 grant update (display_name, photo_url, main_club_id) on public.profiles to authenticated;
 create policy "Fans can read profiles" on public.profiles for select to authenticated using (true);
 create policy "Fans edit their own profile" on public.profiles for update to authenticated
-  using (id = auth.uid()) with check (id = auth.uid());
+  using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 create policy "Fans manage their own follows" on public.club_follows for all to authenticated
-  using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+  using (profile_id = (select auth.uid())) with check (profile_id = (select auth.uid()));
 
 -- Corners and seats: read through policies, written only by the RPCs above.
 -- Sprint 2 (ENG-15) adds "and not blocked" to the Corner policy.
 revoke insert, update, delete on public.corners, public.corner_seats from authenticated;
 create policy "Fans see public Corners and their own" on public.corners for select to authenticated
-  using (visibility = 'public' or created_by = auth.uid() or public.is_seated(id));
+  using (visibility = 'public' or created_by = (select auth.uid()) or private.is_seated(id));
 create policy "Fans see seats of Corners they can see" on public.corner_seats for select to authenticated
   using (exists (select 1 from public.corners c where c.id = corner_id));
 
@@ -365,21 +375,22 @@ security definer
 set search_path = ''
 as $$
   select c.invite_token from public.corners c
-  where c.id = p_corner_id and (c.created_by = auth.uid() or public.is_seated(c.id));
+  where c.id = p_corner_id and (c.created_by = (select auth.uid()) or private.is_seated(c.id));
 $$;
 
--- Functions: signed-in fans only.
+-- Functions: signed-in fans only. Supabase grants execute to every API role by
+-- default, so take it away first and give back only what the app calls.
 revoke execute on function
-  public.handle_new_fan(),
-  public.is_seated(uuid),
-  public.match_window_open(public.matches),
-  public.take_seat(uuid),
+  private.handle_new_fan(),
+  private.is_seated(uuid),
+  private.match_window_open(public.matches),
+  private.take_seat(uuid),
   public.build_corner(uuid, public.corner_visibility),
   public.pull_up(uuid),
   public.join_by_invite(text),
   public.leave_corner(uuid),
   public.corner_invite_token(uuid)
-from public, anon;
+from public, anon, authenticated;
 grant execute on function
   public.build_corner(uuid, public.corner_visibility),
   public.pull_up(uuid),
@@ -387,6 +398,6 @@ grant execute on function
   public.leave_corner(uuid),
   public.corner_invite_token(uuid)
 to authenticated;
--- take_seat, is_seated and match_window_open are internal; the policies and RPCs
--- that call them run as their owner.
-grant execute on function public.is_seated(uuid) to authenticated;
+-- The Corner policy calls is_seated as the fan, so fans need it; it only ever
+-- answers about the calling fan's own seat, and "private" is not on the API.
+grant execute on function private.is_seated(uuid) to authenticated;
