@@ -79,11 +79,14 @@ export async function fetchProfile(fanId: string): Promise<Profile | null> {
   return check(await db().from('profiles').select(PROFILE_COLUMNS).eq('id', fanId).maybeSingle<Profile>())
 }
 
-export async function saveMainClub(fanId: string, clubId: string, follows: string[]) {
-  check(await db().from('profiles').update({ main_club_id: clubId }).eq('id', fanId))
-  check(await db().from('club_follows').delete().eq('profile_id', fanId))
-  const rows = follows.filter((id) => id !== clubId).map((club_id) => ({ profile_id: fanId, club_id }))
-  if (rows.length) check(await db().from('club_follows').insert(rows))
+/** Saves the main club and the follows together, in one database transaction. */
+export async function saveMainClub(clubId: string, follows: string[]) {
+  check(await db().rpc('save_clubs', { p_main_club_id: clubId, p_follow_ids: follows.filter((id) => id !== clubId) }))
+}
+
+/** Records, with the server's time, that the fan is 18 or over and accepts the house rules. */
+export async function confirmConsent() {
+  check(await db().rpc('confirm_consent'))
 }
 
 export async function fetchFollowedClubIds(fanId: string): Promise<string[]> {
@@ -93,16 +96,22 @@ export async function fetchFollowedClubIds(fanId: string): Promise<string[]> {
 
 // ------------------------------------------------------------ matches and Corners
 
-/** Upcoming and recent fixtures (from 3 hours ago) for the given clubs, soonest first. */
+/**
+ * Upcoming fixtures and those whose Corners may still be open, for the given clubs, soonest first.
+ * Corners stay open while a match is live and for 60 minutes after the final whistle, so a match
+ * that runs long (extra time, penalties) is kept past the 3-hour mark.
+ */
 export async function fetchMatchesForClubs(clubIds: string[], limit = 30): Promise<Match[]> {
   const ids = clubIds.join(',')
-  const since = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+  const hour = 60 * 60 * 1000
+  const kickedOffSince = new Date(Date.now() - 3 * hour).toISOString()
+  const whistleSince = new Date(Date.now() - hour).toISOString()
   return list(
     await db()
       .from('matches')
       .select(MATCH_COLUMNS)
       .or(`home_club_id.in.(${ids}),away_club_id.in.(${ids})`)
-      .gte('kickoff_at', since)
+      .or(`kickoff_at.gte."${kickedOffSince}",status.eq.live,final_whistle_at.gte."${whistleSince}"`)
       .order('kickoff_at')
       .limit(limit)
       .returns<Match[]>(),
@@ -138,9 +147,16 @@ export async function leaveCorner(cornerId: string) {
   check(await db().rpc('leave_corner', { p_corner_id: cornerId }))
 }
 
+/** True when a seat was refused because the fan has not confirmed 18+ and the house rules. */
+export function isConsentError(error: unknown) {
+  return error instanceof Error && error.message.includes('consent_required')
+}
+
 /** Plain-language message for an RPC failure (DESIGN_GUIDELINES.md section 11: no codes). */
 export function cornerErrorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
+  if (text.includes('consent_required'))
+    return 'Confirm that you are 18 or over and accept the house rules before you take a seat.'
   if (text.includes('corner_full')) return 'That Corner just filled up. Pull up in another one, or build your own.'
   if (text.includes('match_window_closed'))
     return 'Corners for this match are not open right now. They open 60 minutes before kick-off.'

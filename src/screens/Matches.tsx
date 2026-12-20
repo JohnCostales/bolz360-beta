@@ -11,7 +11,7 @@ import { cornerStatusLine, cornersOpen, matchState } from '../lib/matchState.ts'
  * open Corners comes first and expanded; otherwise the list leads with the next kick-off.
  */
 export function Matches() {
-  const { matches, corners, loadedAt } = useLoaderData() as MatchesData & { loadedAt: number }
+  const { matches, corners, loadedAt } = useLoaderData() as MatchesData
   const { profile } = useRouteLoaderData(SHELL) as FanData
   const now = loadedAt
 

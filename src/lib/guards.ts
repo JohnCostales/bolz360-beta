@@ -20,12 +20,24 @@ export type FanData = { session: Session; profile: Profile | null }
 /** Route id of the app shell. Screens inside it read the session with useRouteLoaderData(SHELL). */
 export const SHELL = 'shell'
 
+/** The last profile that loaded, so a failed background refresh does not throw the fan out of a screen. */
+let lastProfile: { fanId: string; profile: Profile | null } | null = null
+
 async function currentFan(): Promise<FanData | null> {
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
-  if (!data.session) return null
-  const profile = await loadProfile(data.session.user.id)
-  return { session: data.session, profile }
+  if (!data.session) {
+    lastProfile = null
+    return null
+  }
+  const fanId = data.session.user.id
+  try {
+    lastProfile = { fanId, profile: await loadProfile(fanId) }
+  } catch (error) {
+    // First load, or a different fan: nothing safe to fall back on.
+    if (lastProfile?.fanId !== fanId) throw error
+  }
+  return { session: data.session, profile: lastProfile.profile }
 }
 
 /** Welcome: fans who are already signed in go straight to where they belong. */

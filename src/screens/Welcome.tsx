@@ -4,6 +4,7 @@ import { Button } from '../components/Button.tsx'
 import { Header } from '../components/Header.tsx'
 import { Logo } from '../components/Logo.tsx'
 import { enterAsGuest, guestAllowed, sendMagicLink } from '../lib/auth.ts'
+import { HOUSE_RULES } from '../lib/houseRules.ts'
 import { supabase } from '../lib/supabase.ts'
 
 /*
@@ -177,13 +178,6 @@ export function Welcome() {
 }
 
 /* Draft wording, built from the Spec's safety rules (p.8). Needs the founders' sign-off. */
-const HOUSE_RULES = [
-  { title: 'Banter, yes.', detail: 'Abuse, racism and hate, no.' },
-  { title: 'Real fans, real faces.', detail: 'Your own name, your own photo, your club. No anonymous accounts.' },
-  { title: 'Corners are never recorded.', detail: 'Nothing from a Corner is saved or shared. Do not record one yourself.' },
-  { title: 'Three strikes means a ban.', detail: 'Reports are reviewed within 24 hours.' },
-]
-
 /** The brand at full volume: Tarmac wall, logo, tagline, one sticker, one main action. */
 function Wall({ onStart }: { onStart: (mode: Mode) => void }) {
   return (

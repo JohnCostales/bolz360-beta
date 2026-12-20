@@ -2,8 +2,17 @@ import { useEffect, useState } from 'react'
 import { useLoaderData, useRevalidator, useRouteLoaderData } from 'react-router'
 import { Button, ButtonLink } from '../components/Button.tsx'
 import { Fixture, MatchLabel, Seats } from '../components/MatchBits.tsx'
-import { SEATS_PER_CORNER, buildCorner, cornerErrorMessage, leaveCorner, pullUp } from '../lib/db.ts'
+import {
+  SEATS_PER_CORNER,
+  buildCorner,
+  confirmConsent,
+  cornerErrorMessage,
+  isConsentError,
+  leaveCorner,
+  pullUp,
+} from '../lib/db.ts'
 import type { CornerSummary } from '../lib/db.ts'
+import { HOUSE_RULES } from '../lib/houseRules.ts'
 import type { MatchData } from '../lib/loaders.ts'
 import { SHELL } from '../lib/guards.ts'
 import type { FanData } from '../lib/guards.ts'
@@ -17,11 +26,13 @@ const REFRESH_MS = 10_000
  * a Corner shows who else is there and lets you leave.
  */
 export function MatchPage() {
-  const { match, corners, loadedAt } = useLoaderData() as MatchData
+  const { match, corners, loadedAt, stale } = useLoaderData() as MatchData
   const { session } = useRouteLoaderData(SHELL) as FanData
   const revalidator = useRevalidator()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Set when a seat was refused for missing consent: the action to retry once the fan confirms.
+  const [needsConsent, setNeedsConsent] = useState<(() => Promise<unknown>) | null>(null)
   const myId = session.user.id
 
   // Seats change as other fans pull up and leave. Poll until Realtime is wired in.
@@ -44,11 +55,21 @@ export function MatchPage() {
     setError(null)
     try {
       await fn()
+      setNeedsConsent(null)
     } catch (e) {
-      setError(cornerErrorMessage(e))
+      if (isConsentError(e)) setNeedsConsent(() => fn)
+      else setError(cornerErrorMessage(e))
     }
     await revalidator.revalidate()
     setBusy(false)
+  }
+
+  /** Records consent on the server, then takes the seat the fan asked for. */
+  function acceptAndRetry(retry: () => Promise<unknown>) {
+    return act(async () => {
+      await confirmConsent()
+      await retry()
+    })
   }
 
   const number = (c: CornerSummary) => corners.indexOf(c) + 1
@@ -62,10 +83,37 @@ export function MatchPage() {
         <p className="mt-2 text-small">{cornerStatusLine(corners)}</p>
       </section>
 
+      {stale && (
+        <p role="status" className="mt-4 border-2 border-tarmac bg-chalk p-3 text-small">
+          We could not refresh this page. Check your connection. You are seeing the last update.
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="mt-4 border-2 border-tarmac bg-chalk p-3 text-small">
           {error}
         </p>
+      )}
+
+      {needsConsent && (
+        <section role="alert" className="mt-4 border-2 border-tarmac bg-chalk p-4">
+          <h2 className="font-display text-card uppercase">Before you take a seat</h2>
+          <p className="mt-2">Bolz 360 is for adults only, and every Corner follows the house rules.</p>
+          <ul className="mt-3 border-t-2 border-tarmac">
+            {HOUSE_RULES.map((rule) => (
+              <li key={rule.title} className="border-b-2 border-tarmac py-2">
+                <p className="font-bold">{rule.title}</p>
+                <p className="text-small">{rule.detail}</p>
+              </li>
+            ))}
+          </ul>
+          <Button className="mt-4" disabled={busy} onClick={() => void acceptAndRetry(needsConsent)}>
+            I am 18 or over and I accept
+          </Button>
+          <Button variant="outline" className="mt-3" disabled={busy} onClick={() => setNeedsConsent(null)}>
+            Not now
+          </Button>
+        </section>
       )}
 
       {myCorner && (

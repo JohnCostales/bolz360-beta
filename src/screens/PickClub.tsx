@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { Button } from '../components/Button.tsx'
 import { Header } from '../components/Header.tsx'
 import { Crest } from '../components/MatchBits.tsx'
 import { logOut } from '../lib/auth.ts'
 import { fetchLaunchClubs, saveMainClub } from '../lib/db.ts'
 import type { Club } from '../lib/db.ts'
-import type { FanData } from '../lib/guards.ts'
 
 /**
  * Pick your club (ENG-5). Six equal tiles in a 2 × 3 grid: one tap picks the main club,
  * then optional follows of the other launch clubs. No search, no scrolling.
  */
 export function PickClub() {
-  const { session } = useLoaderData() as FanData
   const navigate = useNavigate()
   const [clubs, setClubs] = useState<Club[] | null>(null)
   const [main, setMain] = useState<string | null>(null)
@@ -36,7 +34,7 @@ export function PickClub() {
     setSaving(true)
     setError(null)
     try {
-      await saveMainClub(session.user.id, main, follows)
+      await saveMainClub(main, follows)
       await navigate('/matches', { replace: true })
     } catch {
       setError('We could not save your club. Check your connection and try again.')
