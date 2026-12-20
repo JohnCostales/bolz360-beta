@@ -62,14 +62,43 @@ Until a separate dev project exists, local and previews use the main project, wi
 
 Setting up and running the live beta (Vercel, the main Supabase project, rollbacks) is documented on the Sprint 1 task OPS-4, "Hosting with per-PR preview deploys", in Notion.
 
+## Local database
+
+A full Supabase stack (Postgres, auth, API, Studio) on your machine, built from the migrations in this repo. Use it to try schema changes before they reach a cloud project.
+
+**You need** Docker running (Docker Desktop, OrbStack or Colima). The first start downloads the images, which takes a few minutes.
+
+| Command | Does |
+|---|---|
+| `npm run db:start` | Start the local stack and print its URLs and keys |
+| `npm run db:reset` | Rebuild the local database: every migration, then the fixtures and `supabase/seed.sql` |
+| `npm run db:diff` | Show schema changes made in local Studio that are not in a migration yet (`-- -f <name>` saves them as one) |
+| `npm run db:types` | Regenerate `src/lib/database.types.ts` from the local database |
+| `npm run db:stop` | Stop the stack. The data is kept until the next reset |
+
+To run the app against it, put the local values in `.env.local` and restart `npm run dev`:
+
+```
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_ANON_KEY=<the publishable (anon) key printed by db:start>
+```
+
+`npx supabase status` prints the URL and keys again. They are the same on every machine and only work locally.
+
+- **Studio** (tables, SQL editor): http://127.0.0.1:54323
+- **Sign-in emails** are not sent. Read them in Mailpit at http://127.0.0.1:54324. The guest sign-in also works: anonymous sign-ins are on in `supabase/config.jsonc`, for the local stack only.
+- **Seed data:** the launch clubs come from a migration. `db:reset` adds the fixtures in `supabase/data/` and one test match that is always live.
+- **After every schema change** run `npm run db:reset`, then `npm run db:types`, and commit the updated types file with the migration. The Supabase client is typed with it, so the build fails when code and schema disagree.
+
 ## Database changes
 
 Every change to the database is a migration file in `supabase/migrations/`, committed like code. Never create or change tables in the main project's dashboard.
 
 1. Once per machine: `npx supabase login`, then `npx supabase link --project-ref <dev project ref>` (the ref is in the dev project's dashboard URL).
 2. `npm run db:new -- add_profiles` creates `supabase/migrations/<timestamp>_add_profiles.sql`. Write the SQL, with row-level security on for every new table.
-3. `npm run db:push` applies it to **dev**. Try it locally and on a preview link.
-4. Merge to `main`. Supabase's GitHub integration applies it to **main**. If it fails, fix it with a new migration rather than editing the old one.
+3. `npm run db:reset` applies it to your local database (see Local database). Then `npm run db:types`.
+4. `npm run db:push` applies it to **dev**. Try it on a preview link.
+5. Merge to `main`. Supabase's GitHub integration applies it to **main**. If it fails, fix it with a new migration rather than editing the old one.
 
 ## Commands
 
@@ -82,6 +111,7 @@ Every change to the database is a migration file in `supabase/migrations/`, comm
 | `npm run lint` | Lint with oxlint |
 | `npm run db:new -- <name>` | New database migration file |
 | `npm run db:push` | Apply new migrations to the linked (dev) Supabase project |
+| `npm run db:start`, `db:stop`, `db:reset`, `db:diff`, `db:types` | Local database, see Local database above |
 
 There are no tests yet. Run `npm run build` and `npm run lint` before you push. The build fails on type errors.
 
